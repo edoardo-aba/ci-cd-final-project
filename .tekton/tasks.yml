@@ -1,0 +1,56 @@
+---
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: cd-pipeline
+spec:
+  description: >-
+    This pipeline clones a git repo, runs nose tests, and cleans up the workspace.
+  workspaces:
+    - name: shared-workspace
+      description: The workspace where the code is stored.
+  params:
+    - name: repo-url
+      type: string
+      description: The URL of the git repo to clone.
+    - name: branch
+      type: string
+      default: "master"
+      description: The branch to clone.
+    - name: nose-args
+      type: string
+      default: "-v"
+      description: Arguments to pass to the nose task.
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+      params:
+        - name: url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.branch)
+
+    - name: run-tests
+      taskRef:
+        name: nose
+      runAfter:
+        - fetch-source
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: args
+          value: $(params.nose-args)
+
+  # "finally" tasks run regardless of whether previous tasks succeeded or failed
+  finally:
+    - name: cleanup-workspace
+      taskRef:
+        name: cleanup
+      workspaces:
+        - name: source
+          workspace: shared-workspace
